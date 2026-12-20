@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
@@ -83,6 +84,7 @@ fun SearchComposer(
         SearchMode.DEEP -> "Ask a complex question to analyze deeply…"
         SearchMode.PLAN -> "Plan your schedule, reminders, goals, or day…"
         SearchMode.CREATE -> "Create video concepts, slides, or creative copy…"
+        SearchMode.IDEAS -> "Ask for advice or brainstorm fresh ideas…"
         else -> stringResource(R.string.ask_placeholder)
     }
 
@@ -272,6 +274,7 @@ fun SearchComposer(
                             SearchMode.BUILD -> Icons.Rounded.Code
                             SearchMode.PLAN -> Icons.Outlined.CalendarMonth
                             SearchMode.CREATE -> Icons.Outlined.AutoAwesome
+                            SearchMode.IDEAS -> Icons.Outlined.Lightbulb
                         }
                         Box(
                             modifier = Modifier

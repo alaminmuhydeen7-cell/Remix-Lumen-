@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.PushPin
@@ -92,6 +93,7 @@ fun HistorySidebarContent(
     onOpenTranslate: () -> Unit,
     onOpenPlanner: () -> Unit,
     onOpenStudio: () -> Unit,
+    onOpenIdeas: () -> Unit,
     currentUser: FirebaseUser,
     onSignOut: () -> Unit,
     showCloseButton: Boolean,
@@ -434,6 +436,31 @@ fun HistorySidebarContent(
                     )
                     Text(
                         text = stringResource(R.string.studio_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onOpenIdeas)
+                        .padding(horizontal = 10.dp)
+                        .testTag("sidebar_ideas_button"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Lightbulb,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(19.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.ideas_title),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),

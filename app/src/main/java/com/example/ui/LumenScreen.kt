@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.MovieCreation
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Slideshow
@@ -118,6 +119,7 @@ import com.example.data.ChatMessage
 import com.example.data.Conversation
 import com.example.data.ConversationRepository
 import com.example.data.DEFAULT_BUILD_PRESETS
+import com.example.data.DEFAULT_IDEA_PROMPTS
 import com.example.data.DEFAULT_PLAN_PROMPTS
 import com.example.data.DEFAULT_STARTER_PROMPTS
 import com.example.data.MemoryRepository
@@ -128,6 +130,7 @@ import com.example.data.StudioTab
 import com.example.data.readTextDocument
 import com.example.ui.components.CreativeStudioSheet
 import com.example.ui.components.HistorySidebarContent
+import com.example.ui.components.IdeasSheet
 import com.example.ui.components.MarkdownText
 import com.example.ui.components.MemorySheet
 import com.example.ui.components.PlannerSheet
@@ -280,6 +283,10 @@ fun LumenApp(currentUser: FirebaseUser) {
                     if (!isExpanded) closeAction()
                     viewModel.openStudio()
                 },
+                onOpenIdeas = {
+                    if (!isExpanded) closeAction()
+                    viewModel.openIdeasSheet()
+                },
                 onOpenMemory = {
                     if (!isExpanded) closeAction()
                     viewModel.openMemorySheet()
@@ -360,6 +367,7 @@ fun LumenApp(currentUser: FirebaseUser) {
                 onOpenMemory = viewModel::openMemorySheet,
                 onOpenPlanner = viewModel::openPlannerSheet,
                 onOpenStudio = { tab -> viewModel.openStudio(tab = tab) },
+                onOpenIdeas = { viewModel.openIdeasSheet() },
                 snackbarHostState = snackbarHostState,
             )
         }
@@ -540,6 +548,20 @@ fun LumenApp(currentUser: FirebaseUser) {
             onNotify = viewModel::showInfo,
         )
     }
+
+    // Advice & Ideas sheet
+    if (uiState.ideasSheet.isOpen) {
+        IdeasSheet(
+            state = uiState.ideasSheet,
+            onDismiss = viewModel::closeIdeasSheet,
+            onSelectType = viewModel::selectAdviceType,
+            onTopicChange = viewModel::updateIdeasTopic,
+            onSelectCategory = viewModel::selectIdeaCategory,
+            onSelectStyle = viewModel::selectIdeaStyle,
+            onGenerate = viewModel::runIdeasGeneration,
+            onSaveToChat = viewModel::saveIdeasToChat,
+        )
+    }
 }
 
 @Composable
@@ -572,6 +594,7 @@ private fun LumenMainPane(
     onOpenMemory: () -> Unit,
     onOpenPlanner: () -> Unit,
     onOpenStudio: (StudioTab) -> Unit,
+    onOpenIdeas: () -> Unit,
     snackbarHostState: SnackbarHostState,
 ) {
     val isBusy = uiState.isStreaming || uiState.isWaitingFirstToken
@@ -802,6 +825,7 @@ private fun LumenMainPane(
                         },
                         onOpenPlanner = onOpenPlanner,
                         onOpenStudio = onOpenStudio,
+                        onOpenIdeas = onOpenIdeas,
                         onOpenTranslate = onOpenTranslate,
                         onImportDocument = onAttachDocumentClick,
                         modifier = Modifier.weight(1f),
@@ -885,6 +909,7 @@ private fun EmptySearchCanvas(
     onPlanPromptClick: (String) -> Unit,
     onOpenPlanner: () -> Unit,
     onOpenStudio: (StudioTab) -> Unit,
+    onOpenIdeas: () -> Unit,
     onOpenTranslate: () -> Unit,
     onImportDocument: () -> Unit,
     modifier: Modifier = Modifier,
@@ -894,6 +919,7 @@ private fun EmptySearchCanvas(
         SearchMode.TRANSLATE -> Icons.Rounded.Translate
         SearchMode.PLAN -> Icons.Outlined.CalendarMonth
         SearchMode.CREATE -> Icons.Rounded.AutoAwesome
+        SearchMode.IDEAS -> Icons.Outlined.Lightbulb
         else -> Icons.Rounded.AutoAwesome
     }
     val headline = when (selectedMode) {
@@ -901,6 +927,7 @@ private fun EmptySearchCanvas(
         SearchMode.TRANSLATE -> stringResource(R.string.translate_headline)
         SearchMode.PLAN -> stringResource(R.string.plan_headline)
         SearchMode.CREATE -> stringResource(R.string.create_headline)
+        SearchMode.IDEAS -> stringResource(R.string.ideas_headline)
         else -> stringResource(R.string.tagline)
     }
     val subtitle = when (selectedMode) {
@@ -908,6 +935,7 @@ private fun EmptySearchCanvas(
         SearchMode.TRANSLATE -> stringResource(R.string.translate_subline)
         SearchMode.PLAN -> stringResource(R.string.plan_subline)
         SearchMode.CREATE -> stringResource(R.string.create_subline)
+        SearchMode.IDEAS -> stringResource(R.string.ideas_subline)
         else -> stringResource(R.string.empty_home_subtitle)
     }
 
@@ -1158,6 +1186,76 @@ private fun EmptySearchCanvas(
                             onClick = { onOpenStudio(StudioTab.WRITE) },
                             modifier = Modifier.weight(1f),
                         )
+                    }
+                }
+            }
+
+            SearchMode.IDEAS -> {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Button(
+                        onClick = onOpenIdeas,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("empty_open_ideas_button"),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Lightbulb,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.ideas_open_studio))
+                    }
+                    DEFAULT_IDEA_PROMPTS.forEachIndexed { idx, preset ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .border(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                    shape = RoundedCornerShape(16.dp),
+                                )
+                                .clickable { onPlanPromptClick(preset.prompt) }
+                                .testTag("idea_prompt_$idx"),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Text(
+                                        text = "${preset.title} · ${preset.category}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        text = preset.prompt,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -391,6 +391,16 @@ test("PLAN and CREATE modes are accepted on conversations and messages", async (
   );
 });
 
+test("IDEAS mode is accepted on conversations and messages", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const ideasConv = aliceDb.collection("users").doc(ALICE_UID).collection("conversations").doc("conv_ideas");
+  await assertSucceeds(ideasConv.set(validConversation(ALICE_UID, { searchMode: "IDEAS" })));
+  await assertSucceeds(
+    ideasConv.collection("messages").doc("msg_i1")
+      .set(validMessage(ALICE_UID, "conv_ideas", { mode: "IDEAS" }))
+  );
+});
+
 test("Owner can manage plannerItems while unauthenticated, cross-user, and invalid writes fail", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();

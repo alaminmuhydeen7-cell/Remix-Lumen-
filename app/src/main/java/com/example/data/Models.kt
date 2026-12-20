@@ -13,7 +13,8 @@ enum class SearchMode(val label: String, val subtitle: String) {
     TRANSLATE("Translate", "Text, chats & documents"),
     BUILD("Build", "Websites, apps, games & code"),
     PLAN("Plan", "Schedules, reminders & goals"),
-    CREATE("Create", "Images, video & presentations");
+    CREATE("Create", "Images, video & presentations"),
+    IDEAS("Ideas", "Advice & fresh brainstorming");
 
     companion object {
         fun fromRaw(raw: String?): SearchMode =
@@ -295,5 +296,63 @@ val DEFAULT_PLAN_PROMPTS = listOf(
     "Plan a balanced workday with deep focus blocks, lunch break, gym, and reading goal.",
     "Organize a 3-step weekly fitness goal with daily 30-minute activities and evening reminders.",
     "Schedule exam prep for next week with spaced repetition sessions and short breaks.",
+)
+
+enum class AdviceType(val label: String) {
+    ADVICE("Get Advice"),
+    BRAINSTORM("Brainstorm Ideas"),
+}
+
+val IDEA_CATEGORIES = listOf(
+    "General",
+    "Career",
+    "Business",
+    "Life",
+    "Study",
+    "Tech",
+    "Finance",
+    "Creative",
+)
+
+val IDEA_STYLES = listOf(
+    "Practical",
+    "Bold & fresh",
+    "Step-by-step",
+    "Balanced pros/cons",
+    "Quick wins",
+)
+
+data class IdeaPromptPreset(
+    val title: String,
+    val type: AdviceType,
+    val category: String,
+    val prompt: String,
+)
+
+val DEFAULT_IDEA_PROMPTS = listOf(
+    IdeaPromptPreset(
+        title = "Side project ideas",
+        type = AdviceType.BRAINSTORM,
+        category = "Business",
+        prompt = "Give me 6 practical app or digital product ideas a solo builder could launch in a weekend.",
+    ),
+    IdeaPromptPreset(
+        title = "Career decision advice",
+        type = AdviceType.ADVICE,
+        category = "Career",
+        prompt = "I want to switch into a higher-growth role without starting over. What concrete steps and trade-offs should I weigh?",
+    ),
+    IdeaPromptPreset(
+        title = "Study smarter",
+        type = AdviceType.ADVICE,
+        category = "Study",
+        prompt = "Give me actionable advice to stay focused, retain more from dense material, and avoid burnout.",
+    ),
+    IdeaPromptPreset(
+        title = "Content & gift ideas",
+        type = AdviceType.BRAINSTORM,
+        category = "Creative",
+        prompt = "Brainstorm 8 memorable, low-budget weekend ideas to recharge creatively and spark fresh inspiration.",
+    ),
 )
 

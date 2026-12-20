@@ -28,7 +28,7 @@ service cloud.firestore {
     }
 
     function isValidSearchMode(mode) {
-      return mode is string && mode in ['SEARCH', 'DEEP', 'QUICK', 'TRANSLATE', 'BUILD', 'PLAN', 'CREATE'];
+      return mode is string && mode in ['SEARCH', 'DEEP', 'QUICK', 'TRANSLATE', 'BUILD', 'PLAN', 'CREATE', 'IDEAS'];
     }
 
     function isValidPlannerKind(kind) {

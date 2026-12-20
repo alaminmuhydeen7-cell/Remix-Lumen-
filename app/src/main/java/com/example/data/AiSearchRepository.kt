@@ -132,6 +132,13 @@ private fun baseInstructionFor(mode: SearchMode): String = when (mode) {
         Help users craft compelling video concepts (with hook, shot list, visual cues, and voiceover), presentation outlines (slide-by-slide), social campaigns, stories, and crisp copy.
         When users ask for an actual generated image, mention they can tap the Creative Studio → Image tab to synthesize high-resolution AI images directly.
     """.trimIndent()
+
+    SearchMode.IDEAS -> """
+        You are Lumen, a thoughtful advisor, mentor, and creative brainstorming partner.
+        - When asked for **advice**: start with a clear, honest recommendation, weigh key pros/cons or trade-offs, call out common pitfalls, and finish with 2-3 immediate next steps.
+        - When asked for **ideas**: offer diverse, original, concrete options organized from quick wins to ambitious bets, with a one-line "why it works" for each.
+        Keep guidance grounded, respectful, and tailored to the user's context. Do not give definitive medical, legal, or licensed financial diagnoses; encourage consulting a qualified professional for high-stakes decisions.
+    """.trimIndent()
 }
 
 private fun systemPromptFor(mode: SearchMode, memoryContext: UserMemoryContext?): Content = content {
@@ -394,6 +401,7 @@ class AiSearchRepository {
             SearchMode.BUILD -> 6
             SearchMode.PLAN -> 8
             SearchMode.CREATE -> 8
+            SearchMode.IDEAS -> 8
         }
         val chatHistory = history.takeLast(historyLimit).map { msg ->
             val roleName = if (msg.roleEnum == MessageRole.USER) "user" else "model"
@@ -430,7 +438,7 @@ class AiSearchRepository {
                 withTimeout(FAST_TIMEOUT_MS) { streamBlock(model) }
             }
 
-            SearchMode.DEEP, SearchMode.CREATE -> {
+            SearchMode.DEEP, SearchMode.CREATE, SearchMode.IDEAS -> {
                 val primary = buildModel(DEEP_MODEL, ThinkingLevel.LOW, mode, memoryContext)
                 val fallback = buildModel(FAST_MODEL, ThinkingLevel.MINIMAL, mode, memoryContext)
                 runWithFallback(primary, fallback, DEEP_PRIMARY_TIMEOUT_MS, DEEP_FALLBACK_TIMEOUT_MS, mode.name, streamBlock)
@@ -745,6 +753,51 @@ class AiSearchRepository {
 
         val model = buildModel(FAST_MODEL, ThinkingLevel.MINIMAL, SearchMode.CREATE, memoryContext, maxTokens = 4096)
         return withTimeout(FAST_TIMEOUT_MS) {
+            val buffer = StringBuilder()
+            model.generateContentStream(prompt).collect { chunk ->
+                val delta = chunk.text
+                if (!delta.isNullOrEmpty()) {
+                    buffer.append(delta)
+                    onChunk(buffer.toString())
+                }
+            }
+            buffer.toString()
+        }
+    }
+
+    suspend fun streamAdviceOrIdeas(
+        type: AdviceType,
+        topic: String,
+        category: String,
+        style: String,
+        memoryContext: UserMemoryContext?,
+        onChunk: (String) -> Unit,
+    ): String {
+        val prompt = when (type) {
+            AdviceType.ADVICE -> """
+                Provide thoughtful, actionable advice on the following **$category** topic in a **$style** style.
+                Topic / situation: $topic
+
+                Format cleanly in Markdown with:
+                1. **Core Takeaway** (direct recommendation in 1-2 sentences)
+                2. **Key Considerations & Trade-offs**
+                3. **Actionable Steps** (prioritized checklist)
+                4. **Watch Out For** (common pitfalls to avoid)
+            """.trimIndent()
+
+            AdviceType.BRAINSTORM -> """
+                Brainstorm 6 to 8 distinct, original, realistic ideas for the following **$category** topic in a **$style** style.
+                Prompt: $topic
+
+                Format cleanly in Markdown:
+                - Group ideas briefly (e.g., **Quick Wins** vs. **Standout Bets**)
+                - For each idea, include a bold title, a crisp 1-2 sentence pitch, and why it works or how to test it first.
+            """.trimIndent()
+        }
+
+        val primary = buildModel(DEEP_MODEL, ThinkingLevel.LOW, SearchMode.IDEAS, memoryContext)
+        val fallback = buildModel(FAST_MODEL, ThinkingLevel.MINIMAL, SearchMode.IDEAS, memoryContext)
+        return runWithFallback(primary, fallback, DEEP_PRIMARY_TIMEOUT_MS, DEEP_FALLBACK_TIMEOUT_MS, "IDEAS") { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 val delta = chunk.text

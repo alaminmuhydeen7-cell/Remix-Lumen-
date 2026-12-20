@@ -112,4 +112,15 @@
     <string name="plan_subline">Build realistic schedules, track reminders, break down big goals, and sync everything straight to your Planner.</string>
     <string name="create_headline">Create visuals &amp; stories</string>
     <string name="create_subline">Generate AI images, video storyboards, slide presentations, and creative copy right inside Lumen.</string>
+    <string name="mode_ideas">Ideas</string>
+    <string name="ideas_title">Advice &amp; Ideas</string>
+    <string name="ideas_subtitle">Practical guidance &amp; creative brainstorming</string>
+    <string name="ideas_headline">Get clear advice &amp; ideas</string>
+    <string name="ideas_subline">Ask for honest perspective on a decision, troubleshoot a challenge, or brainstorm fresh angles in seconds.</string>
+    <string name="ideas_open_studio">Open Advice &amp; Ideas Studio</string>
+    <string name="ideas_topic_hint_advice">Describe your situation, goal, or dilemma…</string>
+    <string name="ideas_topic_hint_brainstorm">What topic or problem do you want ideas for?</string>
+    <string name="ideas_generate_advice">Give advice</string>
+    <string name="ideas_generate_brainstorm">Generate ideas</string>
+    <string name="ideas_save_to_chat">Save to chat</string>
 </resources>

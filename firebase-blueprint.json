@@ -19,7 +19,7 @@
         },
         "searchMode": {
           "type": "string",
-          "enum": ["SEARCH", "DEEP", "QUICK", "TRANSLATE", "BUILD", "PLAN", "CREATE"],
+          "enum": ["SEARCH", "DEEP", "QUICK", "TRANSLATE", "BUILD", "PLAN", "CREATE", "IDEAS"],
           "description": "Active AI search mode for this conversation."
         },
         "messageCount": {
@@ -67,7 +67,7 @@
         },
         "mode": {
           "type": "string",
-          "enum": ["SEARCH", "DEEP", "QUICK", "TRANSLATE", "BUILD", "PLAN", "CREATE"],
+          "enum": ["SEARCH", "DEEP", "QUICK", "TRANSLATE", "BUILD", "PLAN", "CREATE", "IDEAS"],
           "description": "Search mode used when generating or sending this message."
         },
         "followUps": {

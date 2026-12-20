@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AdviceType
 import com.example.data.AiSearchRepository
 import com.example.data.ChatMessage
 import com.example.data.Conversation
@@ -94,6 +95,17 @@ data class CreativeStudioState(
     val deckError: String? = null,
 )
 
+data class IdeasSheetState(
+    val isOpen: Boolean = false,
+    val adviceType: AdviceType = AdviceType.ADVICE,
+    val topic: String = "",
+    val selectedCategory: String = "General",
+    val selectedStyle: String = "Practical",
+    val isGenerating: Boolean = false,
+    val resultText: String = "",
+    val errorMessage: String? = null,
+)
+
 data class LumenUiState(
     val activeConversationId: String? = null,
     val selectedMode: SearchMode = SearchMode.SEARCH,
@@ -115,6 +127,7 @@ data class LumenUiState(
     val plannerError: String? = null,
     val translateSheet: TranslateSheetState = TranslateSheetState(),
     val studio: CreativeStudioState = CreativeStudioState(),
+    val ideasSheet: IdeasSheetState = IdeasSheetState(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -133,6 +146,7 @@ class LumenViewModel(
     private var activeGenerationJob: Job? = null
     private var activeTranslationJob: Job? = null
     private var activeStudioJob: Job? = null
+    private var activeIdeasJob: Job? = null
 
     val conversationsState: StateFlow<DataState<List<Conversation>>> =
         conversationRepository.observeConversations(currentUserId)
@@ -1438,6 +1452,177 @@ class LumenViewModel(
                     showInfo("Saved to chat")
                 }.onFailure { err ->
                     showError(err.localizedMessage ?: "Could not save studio result.")
+                }
+            } else {
+                showError(saveUser.exceptionOrNull()?.localizedMessage ?: "Could not save to chat.")
+            }
+        }
+    }
+
+    // ─── Advice & Ideas ──────────────────────────────────────────────────────
+
+    fun openIdeasSheet(
+        type: AdviceType = _uiState.value.ideasSheet.adviceType,
+        category: String = _uiState.value.ideasSheet.selectedCategory,
+        initialTopic: String = "",
+    ) {
+        _uiState.update { state ->
+            state.copy(
+                ideasSheet = state.ideasSheet.copy(
+                    isOpen = true,
+                    adviceType = type,
+                    selectedCategory = category,
+                    topic = if (initialTopic.isNotBlank()) initialTopic else state.ideasSheet.topic,
+                    errorMessage = null,
+                ),
+            )
+        }
+    }
+
+    fun closeIdeasSheet() {
+        activeIdeasJob?.cancel()
+        activeIdeasJob = null
+        _uiState.update { state ->
+            state.copy(ideasSheet = state.ideasSheet.copy(isOpen = false, isGenerating = false))
+        }
+    }
+
+    fun selectAdviceType(type: AdviceType) {
+        _uiState.update { state ->
+            state.copy(ideasSheet = state.ideasSheet.copy(adviceType = type, errorMessage = null))
+        }
+    }
+
+    fun updateIdeasTopic(topic: String) {
+        _uiState.update { state ->
+            state.copy(ideasSheet = state.ideasSheet.copy(topic = topic.take(2000)))
+        }
+    }
+
+    fun selectIdeaCategory(category: String) {
+        _uiState.update { state ->
+            state.copy(ideasSheet = state.ideasSheet.copy(selectedCategory = category))
+        }
+    }
+
+    fun selectIdeaStyle(style: String) {
+        _uiState.update { state ->
+            state.copy(ideasSheet = state.ideasSheet.copy(selectedStyle = style))
+        }
+    }
+
+    fun runIdeasGeneration() {
+        val sheet = _uiState.value.ideasSheet
+        val topic = sheet.topic.trim()
+        if (topic.isEmpty()) return
+
+        activeIdeasJob?.cancel()
+        val memoryContext = buildMemoryContext()
+        activeIdeasJob = viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    ideasSheet = state.ideasSheet.copy(
+                        isGenerating = true,
+                        resultText = "",
+                        errorMessage = null,
+                    ),
+                )
+            }
+            try {
+                var lastEmitMs = 0L
+                val result = aiRepository.streamAdviceOrIdeas(
+                    type = sheet.adviceType,
+                    topic = topic,
+                    category = sheet.selectedCategory,
+                    style = sheet.selectedStyle,
+                    memoryContext = memoryContext,
+                    onChunk = { accumulated ->
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastEmitMs >= STREAM_UI_THROTTLE_MS) {
+                            lastEmitMs = now
+                            _uiState.update { state ->
+                                state.copy(ideasSheet = state.ideasSheet.copy(resultText = accumulated))
+                            }
+                        }
+                    },
+                )
+                _uiState.update { state ->
+                    state.copy(
+                        ideasSheet = state.ideasSheet.copy(
+                            isGenerating = false,
+                            resultText = result,
+                        ),
+                    )
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "Advice & Ideas timed out", e)
+                _uiState.update { state ->
+                    state.copy(
+                        ideasSheet = state.ideasSheet.copy(
+                            isGenerating = false,
+                            errorMessage = "Request timed out. Please try again.",
+                        ),
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Advice & Ideas failed", e)
+                _uiState.update { state ->
+                    state.copy(
+                        ideasSheet = state.ideasSheet.copy(
+                            isGenerating = false,
+                            errorMessage = e.localizedMessage ?: "Could not generate advice or ideas.",
+                        ),
+                    )
+                }
+            } finally {
+                activeIdeasJob = null
+            }
+        }
+    }
+
+    fun saveIdeasToChat() {
+        val sheet = _uiState.value.ideasSheet
+        if (sheet.resultText.isBlank()) return
+        val label = if (sheet.adviceType == AdviceType.ADVICE) "Advice" else "Ideas"
+        val userPrompt = "$label (${sheet.selectedCategory} · ${sheet.selectedStyle}):\n\n${sheet.topic.trim()}"
+        val assistantText = sheet.resultText
+        closeIdeasSheet()
+        viewModelScope.launch {
+            val convId = _activeConversationId.value ?: conversationRepository.allocateConversationId(currentUserId)
+            val isNew = _activeConversationId.value == null
+            val saveUser = if (isNew) {
+                conversationRepository.createConversationWithFirstMessage(
+                    userId = currentUserId,
+                    conversationId = convId,
+                    title = sheet.topic.trim().take(60).ifEmpty { "$label: ${sheet.selectedCategory}" },
+                    content = userPrompt,
+                    mode = SearchMode.IDEAS,
+                )
+            } else {
+                conversationRepository.appendMessage(
+                    userId = currentUserId,
+                    conversationId = convId,
+                    role = MessageRole.USER,
+                    content = userPrompt,
+                    mode = SearchMode.IDEAS,
+                    updateMode = true,
+                )
+            }
+            if (saveUser.isSuccess) {
+                _activeConversationId.value = convId
+                _uiState.update { it.copy(activeConversationId = convId, selectedMode = SearchMode.IDEAS) }
+                conversationRepository.appendMessage(
+                    userId = currentUserId,
+                    conversationId = convId,
+                    role = MessageRole.ASSISTANT,
+                    content = assistantText,
+                    mode = SearchMode.IDEAS,
+                ).onSuccess {
+                    showInfo("Saved to chat")
+                }.onFailure { err ->
+                    showError(err.localizedMessage ?: "Could not save ideas.")
                 }
             } else {
                 showError(saveUser.exceptionOrNull()?.localizedMessage ?: "Could not save to chat.")
