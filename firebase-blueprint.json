@@ -1,0 +1,251 @@
+{
+  "entities": {
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A user's AI search chat session displayed in the history sidebar.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the authenticated owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short descriptive session title (1-120 chars)."
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "description": "Preview snippet of the latest message (0-240 chars)."
+        },
+        "searchMode": {
+          "type": "string",
+          "enum": ["SEARCH", "DEEP", "QUICK", "TRANSLATE", "BUILD", "PLAN", "CREATE"],
+          "description": "Active AI search mode for this conversation."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total number of messages stored in the session."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the conversation is pinned to the top of the sidebar."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every mutation via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "title", "lastMessagePreview", "searchMode", "messageCount", "pinned", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "An individual user prompt or AI assistant response within a conversation.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the authenticated owner."
+        },
+        "conversationId": {
+          "type": "string",
+          "description": "Parent conversation document ID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["USER", "ASSISTANT"],
+          "description": "Author role of the message."
+        },
+        "content": {
+          "type": "string",
+          "description": "Message text content (1-40000 chars)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["SEARCH", "DEEP", "QUICK", "TRANSLATE", "BUILD", "PLAN", "CREATE"],
+          "description": "Search mode used when generating or sending this message."
+        },
+        "followUps": {
+          "type": "array",
+          "description": "Up to 5 suggested follow-up questions generated with the answer."
+        },
+        "attachmentLabel": {
+          "type": "string",
+          "description": "Optional short label for an attached image or document query (<= 160 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on mutation via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "conversationId", "role", "content", "mode", "followUps", "createdAt", "updatedAt"]
+    },
+    "UserMemory": {
+      "title": "UserMemory",
+      "description": "A persistent fact, preference, or project context remembered across conversations.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the authenticated owner."
+        },
+        "content": {
+          "type": "string",
+          "description": "Concise remembered preference or context (1-300 chars)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["PREFERENCE", "PROFILE", "PROJECT", "STYLE", "CONTEXT"],
+          "description": "Memory category label."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["AUTO", "MANUAL"],
+          "description": "Whether the memory was auto-extracted or manually added."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on mutation via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "content", "category", "source", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Per-user AI personalization and memory preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the authenticated owner."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "description": "Default target language for translations and answers (1-40 chars)."
+        },
+        "codingStack": {
+          "type": "string",
+          "description": "Preferred programming languages or frameworks (0-160 chars)."
+        },
+        "responseStyle": {
+          "type": "string",
+          "description": "Preferred response tone or formatting style (0-160 chars)."
+        },
+        "memoryEnabled": {
+          "type": "boolean",
+          "description": "Whether remembered context and past conversation summaries are applied."
+        },
+        "autoSaveMemories": {
+          "type": "boolean",
+          "description": "Whether useful preferences are automatically extracted from chats."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on mutation via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "preferredLanguage", "codingStack", "responseStyle", "memoryEnabled", "autoSaveMemories", "createdAt", "updatedAt"]
+    },
+    "PlannerItem": {
+      "title": "PlannerItem",
+      "description": "A user schedule event, reminder, goal, or daily activity.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the authenticated owner."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["SCHEDULE", "REMINDER", "GOAL", "ACTIVITY"],
+          "description": "Category of planner item."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short item title (1-120 chars)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional details or notes (0-500 chars)."
+        },
+        "dateLabel": {
+          "type": "string",
+          "description": "ISO date label like YYYY-MM-DD (0-40 chars)."
+        },
+        "timeLabel": {
+          "type": "string",
+          "description": "Optional time label like 09:30 AM (0-20 chars)."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["LOW", "MEDIUM", "HIGH"],
+          "description": "Priority level."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the item is completed."
+        },
+        "progress": {
+          "type": "integer",
+          "description": "Completion percentage from 0 to 100."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on mutation via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "kind", "title", "notes", "dateLabel", "timeLabel", "priority", "completed", "progress", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Per-user AI search conversation sessions."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user's conversation session."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/UserMemory" },
+      "description": "Per-user persistent memories across chats."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Per-user AI preference profile document (profile)."
+    },
+    "/users/{userId}/plannerItems/{itemId}": {
+      "schema": { "$ref": "#/entities/PlannerItem" },
+      "description": "Per-user schedules, reminders, goals, and daily activities."
+    }
+  }
+}

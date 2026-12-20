@@ -1,0 +1,212 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all access by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSearchMode(mode) {
+      return mode is string && mode in ['SEARCH', 'DEEP', 'QUICK', 'TRANSLATE', 'BUILD', 'PLAN', 'CREATE'];
+    }
+
+    function isValidPlannerKind(kind) {
+      return kind is string && kind in ['SCHEDULE', 'REMINDER', 'GOAL', 'ACTIVITY'];
+    }
+
+    function isValidPlannerPriority(priority) {
+      return priority is string && priority in ['LOW', 'MEDIUM', 'HIGH'];
+    }
+
+    function isValidPlannerItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isValidPlannerKind(data.kind) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.dateLabel is string && data.dateLabel.size() <= 40 &&
+        data.timeLabel is string && data.timeLabel.size() <= 20 &&
+        isValidPlannerPriority(data.priority) &&
+        data.completed is bool &&
+        data.progress is int && data.progress >= 0 && data.progress <= 100 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMemoryCategory(category) {
+      return category is string && category in ['PREFERENCE', 'PROFILE', 'PROJECT', 'STYLE', 'CONTEXT'];
+    }
+
+    function isValidMemorySource(source) {
+      return source is string && source in ['AUTO', 'MANUAL'];
+    }
+
+    function isValidMemory(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 300 &&
+        isValidMemoryCategory(data.category) &&
+        isValidMemorySource(data.source) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.preferredLanguage is string && data.preferredLanguage.size() >= 1 && data.preferredLanguage.size() <= 40 &&
+        data.codingStack is string && data.codingStack.size() <= 160 &&
+        data.responseStyle is string && data.responseStyle.size() <= 160 &&
+        data.memoryEnabled is bool &&
+        data.autoSaveMemories is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.lastMessagePreview is string && data.lastMessagePreview.size() <= 240 &&
+        isValidSearchMode(data.searchMode) &&
+        data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 5000 &&
+        data.pinned is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data, userId, conversationId) {
+      return data.userId is string && data.userId == userId &&
+        data.conversationId is string && data.conversationId == conversationId &&
+        data.role is string && data.role in ['USER', 'ASSISTANT'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 40000 &&
+        isValidSearchMode(data.mode) &&
+        data.followUps is list && data.followUps.size() <= 5 &&
+        (data.followUps.size() == 0 || data.followUps[0] is string) &&
+        (!('attachmentLabel' in data) || data.attachmentLabel == null || (data.attachmentLabel is string && data.attachmentLabel.size() <= 160)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/conversations/{conversationId} {
+      allow get: if isOwner(userId) && isValidId(conversationId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(conversationId) &&
+        incoming().keys().hasAll(['userId', 'title', 'lastMessagePreview', 'searchMode', 'messageCount', 'pinned', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'title', 'lastMessagePreview', 'searchMode', 'messageCount', 'pinned', 'createdAt', 'updatedAt']) &&
+        isValidConversation(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'lastMessagePreview', 'searchMode', 'messageCount', 'pinned', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(conversationId);
+
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+        allow list: if isOwner(userId) && isValidId(conversationId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          incoming().keys().hasAll(['userId', 'conversationId', 'role', 'content', 'mode', 'followUps', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'conversationId', 'role', 'content', 'mode', 'followUps', 'attachmentLabel', 'createdAt', 'updatedAt']) &&
+          isValidMessage(incoming(), userId, conversationId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          isValidMessage(incoming(), userId, conversationId) &&
+          incoming().userId == existing().userId &&
+          incoming().conversationId == existing().conversationId &&
+          incoming().role == existing().role &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['content', 'followUps', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+      }
+    }
+
+    match /users/{userId}/memories/{memoryId} {
+      allow get: if isOwner(userId) && isValidId(memoryId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(memoryId) &&
+        incoming().keys().hasAll(['userId', 'content', 'category', 'source', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'content', 'category', 'source', 'createdAt', 'updatedAt']) &&
+        isValidMemory(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(memoryId) &&
+        isValidMemory(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['content', 'category', 'source', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(memoryId);
+    }
+
+    match /users/{userId}/preferences/{prefId} {
+      allow get: if isOwner(userId) && prefId == 'profile';
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        prefId == 'profile' &&
+        incoming().keys().hasAll(['userId', 'preferredLanguage', 'codingStack', 'responseStyle', 'memoryEnabled', 'autoSaveMemories', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'preferredLanguage', 'codingStack', 'responseStyle', 'memoryEnabled', 'autoSaveMemories', 'createdAt', 'updatedAt']) &&
+        isValidPreferences(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        prefId == 'profile' &&
+        isValidPreferences(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['preferredLanguage', 'codingStack', 'responseStyle', 'memoryEnabled', 'autoSaveMemories', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && prefId == 'profile';
+    }
+
+    match /users/{userId}/plannerItems/{itemId} {
+      allow get: if isOwner(userId) && isValidId(itemId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(itemId) &&
+        incoming().keys().hasAll(['userId', 'kind', 'title', 'notes', 'dateLabel', 'timeLabel', 'priority', 'completed', 'progress', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'kind', 'title', 'notes', 'dateLabel', 'timeLabel', 'priority', 'completed', 'progress', 'createdAt', 'updatedAt']) &&
+        isValidPlannerItem(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(itemId) &&
+        isValidPlannerItem(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'title', 'notes', 'dateLabel', 'timeLabel', 'priority', 'completed', 'progress', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(itemId);
+    }
+  }
+}
